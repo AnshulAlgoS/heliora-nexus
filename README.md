@@ -1,0 +1,45 @@
+# HelioRa Nexus
+
+Explainable browser defense with auditable AI. Nexus extends [HelioRa](https://github.com/AnshulAlgoS/HelioRa) with a local investigation workspace: a deterministic rules engine decides the verdict, an LLM may only explain it, and every claim leaves a verifiable trail.
+
+## What is new
+
+- **Verifiable AI.** A deterministic checker rejects any LLM sentence the evidence does not support (safety certifications, invented domains or numbers, capability claims). The engine also computes counterfactuals ("which signal would flip this verdict"); the LLM only narrates them.
+- **AI-agent injection defense.** Detects concealed text that tries to steer AI assistants or scanners reading a page. Only text that already looks like instructions leaves the page.
+- **Campaign correlation.** Scans on different hosts that share a credential collector or IP range are linked into one campaign, locally.
+- **Signed, replayable verdicts.** Every ledger entry is Ed25519-signed beside a SHA-256 hash chain. Each scan stores its redacted input and an engine-version hash, so any verdict can be re-derived.
+
+## Architecture
+
+```
+Chrome extension (MV3)  ->  local server (127.0.0.1)  ->  rules engine  ->  hash-chained ledger + signatures
+  content script / worker     origin + token checks        shared/engine.js    server/store.js, signing.js
+                                                               |
+                                                    LLM explainer -> claim verifier (server/ai.js, verify-claims.js)
+```
+
+Page text, form values and cookies never reach the LLM; it receives structured findings only.
+
+## Run
+
+```bash
+npm install
+cp .env.example .env     # optional: add a provider key to enable AI briefs
+npm run dev              # http://127.0.0.1:4381
+npm run build            # builds dist/extension for Chrome (Load unpacked)
+npm test
+```
+
+Verify an exported evidence bundle independently:
+
+```bash
+node scripts/verify-bundle.js nexus-evidence.json
+```
+
+## Limits
+
+The signing key lives in the workspace, so signatures prove origin, not external anchoring. A lack of signals is never a safety guarantee.
+
+## License
+
+MIT

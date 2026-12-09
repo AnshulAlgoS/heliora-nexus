@@ -1,0 +1,22 @@
+{
+  "name": "heliora-nexus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Explainable browser defense and evidence-led AI threat investigations, built from HelioRa.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.js",
+    "check": "node scripts/check.js"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^2.0.96",
+    "ai": "^6.0.343",
+    "zod": "^4.6.7"
+  }
+}

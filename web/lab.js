@@ -1,0 +1,1 @@
+document.addEventListener('securitypolicyviolation',()=>{document.getElementById('lab-result').textContent='Outbound submission stopped by the lab’s backup CSP. If no HelioRa guard appeared, check extension installation.';});

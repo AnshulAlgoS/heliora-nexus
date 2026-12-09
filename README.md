@@ -28,6 +28,7 @@ cp .env.example .env     # optional: add a provider key to enable AI briefs
 npm run dev              # http://127.0.0.1:4381
 npm run build            # builds dist/extension for Chrome (Load unpacked)
 npm test
+npm run build:site   # static landing + download site in ./site (deploy on any static host)
 ```
 
 Verify an exported evidence bundle independently:

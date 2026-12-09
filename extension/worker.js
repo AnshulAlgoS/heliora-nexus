@@ -20,11 +20,18 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       let synced=false;try{await post('/api/analyze',data);synced=true;}catch{}
       return {ok:true,result,synced};
     }
-    if(message.type==='TRACKERS'){
+    if(message.type==='BLOCKER'){
       if(sender.url!==chrome.runtime.getURL('popup.html'))throw new Error('Use the popup.');
-      await chrome.declarativeNetRequest.updateEnabledRulesets(message.enabled?{enableRulesetIds:['heliora_trackers']}:{disableRulesetIds:['heliora_trackers']});return {ok:true};
+      const {blocker={}}=await chrome.storage.local.get('blocker');const next={...blocker,[message.kind]:Boolean(message.enabled)};await chrome.storage.local.set({blocker:next});
+      if(message.kind==='ads'||message.kind==='trackers'){const id='heliora_'+message.kind;await chrome.declarativeNetRequest.updateEnabledRulesets(message.enabled?{enableRulesetIds:[id]}:{disableRulesetIds:[id]});}
+      return {ok:true};
     }
+    if(message.type==='COOKIE_HIT'){await bump('cookies');return {ok:true};}
     throw new Error('Unknown request.');
   })().then(respond).catch(e=>respond({ok:false,error:e.message}));
   return true;
 });
+
+// Blocker counters. Rule-match feedback is available to unpacked extensions; ids 1000-1999 are ads, 2000-2999 trackers.
+async function bump(kind){const {blockStats={}}=await chrome.storage.local.get('blockStats');const day=new Date().toISOString().slice(0,10);if(blockStats.day!==day){blockStats.today={ads:0,trackers:0,cookies:0};blockStats.day=day;}blockStats.total=blockStats.total||{ads:0,trackers:0,cookies:0};blockStats.today=blockStats.today||{ads:0,trackers:0,cookies:0};blockStats.total[kind]++;blockStats.today[kind]++;await chrome.storage.local.set({blockStats});}
+chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(info=>{const id=info.rule.ruleId;bump(id>=2000?'trackers':'ads').catch(()=>{});});

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="HelioRa Nexus">
 <meta property="og:description" content="Rules decide. AI explains. Every claim is checked.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="logo.png" type="image/png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
 
 <header class="nav" id="top">
   <a class="brand" href="#hero" aria-label="HelioRa Nexus home">
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+    <img src="logo.png" width="34" height="34" alt="" class="logo-img">
     <span>HelioRa <em>NEXUS</em></span>
   </a>
   <nav aria-label="Sections">
@@ -311,12 +311,12 @@
     <div class="two">
       <article class="card" data-reveal>
         <h3>Security</h3>
-        <ul class="list"><li>Binds to 127.0.0.1 only; unexpected Host headers are refused</li><li>Per-install pairing token, compared in constant time</li><li>Origin and content-type checks on every write</li><li>Strict CSP: no inline scripts, no frames, no external connections</li><li>60 requests per minute, 32 KB body cap</li><li>URLs stripped of queries and user-info before storage</li></ul>
+        <ul class="list"><li>Binds to 127.0.0.1 only; unexpected Host headers are refused</li><li>Per-install pairing token and per-device revocable tokens, compared in constant time</li><li>Origin and content-type checks on every write</li><li>Strict CSP: no inline scripts, no frames, no external connections</li><li>60 requests per minute, 32 KB body cap</li><li>URLs stripped of queries and user-info before storage</li><li>Ed25519 keyring with rotation: every signature names its key, so old entries still verify</li><li>Signed, versioned policy bundles recorded in the same hash-chained ledger</li></ul>
       </article>
       <article class="card" data-reveal>
         <h3>Scalability</h3>
-        <ul class="list"><li><b>Built:</b> the engine is a stateless pure function, so it scales horizontally as-is</li><li><b>Built:</b> append-only JSONL ledger, one O(1) write per entry instead of rewriting the file</li><li><b>Built:</b> per-device enrolment with revocable tokens and per-device rate limits, so one workspace takes reports from a fleet</li><li><b>Built:</b> inverted-index correlation: only cases that share an indicator are compared, and campaigns link across devices</li><li><b>Roadmap <span class="tag inline">NEXT</span></b> shared store for multi-node, per-org signing keys, versioned policy bundles</li></ul>
-        <p class="muted small">Today it runs as one process. The signing key lives in that workspace, so signatures prove origin, not external anchoring.</p>
+        <ul class="list"><li>The engine is a stateless pure function: <code>(input, policy)</code> to verdict, so it scales horizontally as-is</li><li>Append-only JSONL ledger, one O(1) write per entry</li><li>Per-device enrolment with revocable tokens and per-device rate limits</li><li>Inverted-index correlation: only cases that share an indicator are compared, and campaigns link across devices</li><li>Edge-to-hub sync: each workspace keeps its own signed chain; a hub checks chain continuity and signatures against keys registered out-of-band, rejects the whole batch on any fault, and correlates campaigns across organisations</li><li>Per-organisation signing keys with rotation, and versioned policy bundles that re-weight signals, move thresholds and deny domains</li></ul>
+        <p class="muted small">Each workspace signs with its own key. Register that public key with a hub and signatures are anchored outside the workspace that made them.</p>
       </article>
     </div>
   </div>

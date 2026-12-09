@@ -1,6 +1,6 @@
 // Adapted from HelioRa's quickPhishingCheck, fraud_detector and surveillance guards.
 // Evidence-based rules own the verdict. An LLM may explain it, never override it.
-export const ENGINE_VERSION = 'nexus-1.2';
+export const ENGINE_VERSION = 'nexus-1.3';
 // Instruction-like phrases aimed at AI agents / LLM scanners that read a page.
 // Classes (not the matched text) are what the engine reports: page text is untrusted
 // and evidence details are later shown to an LLM, so attacker strings must never flow into them.
@@ -22,7 +22,7 @@ export const SIGNALS = [
   ['url-userinfo','Deception'],['idn','Identity'],['ip-host','Identity'],['brand-impersonation','Identity'],['suspicious-tld','Identity'],['deep-subdomain','Identity'],['high-entropy-host','Identity'],['tunnel-host','Identity'],['url-shortener','Identity'],
   ['http','Transport'],['insecure-submission','Transport'],['credential-egress','Credential access'],['invalid-form','Credential access'],['wallet-secret','Credential access'],['identity-and-login','Credential access'],['card-form-risk','Payment'],
   ['ambient-permission','Privacy'],['pressure','Social engineering'],['clickfix','Social engineering'],['tech-support-scam','Social engineering'],['wallet-drainer','Social engineering'],
-  ['agent-injection-hidden','AI agent targeting'],['agent-injection-visible','AI agent targeting']
+  ['agent-injection-hidden','AI agent targeting'],['agent-injection-visible','AI agent targeting'],['policy-deny','Policy']
 ].map(([id, category]) => ({ id, category }));
 // Page-text lures. As with injection phrases, only the class is ever reported, never the page's words.
 const TEXT_CLASSES = [
@@ -38,14 +38,22 @@ const SHORTENERS = new Set(['bit.ly','tinyurl.com','t.co','goo.gl','is.gd','cutt
 function entropy(str) { const c = {}; for (const ch of str) c[ch] = (c[ch] || 0) + 1; return -Object.values(c).reduce((s, n) => s + (n / str.length) * Math.log2(n / str.length), 0); }
 const normLabel = l => l.replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/0/g, 'o').replace(/1/g, 'l').replace(/5/g, 's').replace(/3/g, 'e');
 const LEVELS = ['clear', 'observe', 'elevated', 'critical'];
-export const verdictOf = score => score >= 65 ? 'critical' : score >= 35 ? 'elevated' : score > 0 ? 'observe' : 'clear';
+export const verdictOf = (score, th = {}) => score >= (th.critical ?? 65) ? 'critical' : score >= (th.elevated ?? 35) ? 'elevated' : score > 0 ? 'observe' : 'clear';
+const sevOf = w => w >= 40 ? 'critical' : w >= 25 ? 'high' : 'medium';
+// Organisation policy: a signed, versioned bundle that can re-weight or disable signals, move verdict thresholds and deny domains.
+// The engine stays a pure function: (input, policy) -> verdict.
+export function applyPolicy(evidence, policy) {
+  if (!policy) return evidence;
+  const key = id => id.startsWith('brand-') ? 'brand-impersonation' : id, off = new Set(policy.disabled || []);
+  return evidence.filter(e => !off.has(e.id) && !off.has(key(e.id))).map(e => { const w = policy.weights?.[e.id] ?? policy.weights?.[key(e.id)]; return w === undefined ? e : { ...e, weight: w, severity: sevOf(w) }; });
+}
 const scoreOf = list => Math.min(100, list.reduce((s, e) => s + e.weight, 0));
 // What-if analysis, fully deterministic: which signals alone, or which smallest set, decide the verdict.
 // The LLM may narrate this; it never computes it.
-export function counterfactuals(evidence) {
-  const baseScore = scoreOf(evidence), baseVerdict = verdictOf(baseScore);
+export function counterfactuals(evidence, th) {
+  const baseScore = scoreOf(evidence), baseVerdict = verdictOf(baseScore, th);
   const perSignal = evidence.map(e => {
-    const s = scoreOf(evidence.filter(x => x.id !== e.id)), v = verdictOf(s);
+    const s = scoreOf(evidence.filter(x => x.id !== e.id)), v = verdictOf(s, th);
     return { id: e.id, scoreWithout: s, verdictWithout: v, flips: v !== baseVerdict };
   });
   let minimalFlip = null;
@@ -55,7 +63,7 @@ export function counterfactuals(evidence) {
     const pick = (start, chosen) => {
       if (chosen.length === k) {
         const rest = evidence.filter(e => !chosen.includes(e.id));
-        const s = scoreOf(rest), v = verdictOf(s);
+        const s = scoreOf(rest), v = verdictOf(s, th);
         if (LEVELS.indexOf(v) < LEVELS.indexOf(baseVerdict)) {
           const removed = scoreOf(evidence.filter(e => chosen.includes(e.id)));
           if (!best || removed < best.removed) best = { remove: [...chosen], score: s, verdict: v, removed };
@@ -76,7 +84,7 @@ export function counterfactuals(evidence) {
 }
 // The part of a result that defines a verdict; hashed for signing and replay.
 export function verdictCore(r) {
-  return { engine: r.engine, score: r.score, verdict: r.verdict, evidence: r.evidence.map(e => [e.id, e.weight]) };
+  return { engine: r.engine, score: r.score, verdict: r.verdict, evidence: r.evidence.map(e => [e.id, e.weight]), ...(r.policy ? { policy: r.policy.digest } : {}) };
 }
 const BRANDS = { google: 'google.com', microsoft: 'microsoft.com', paypal: 'paypal.com', amazon: 'amazon.com', apple: 'apple.com', github: 'github.com', netflix: 'netflix.com',
   facebook: 'facebook.com', instagram: 'instagram.com', linkedin: 'linkedin.com', twitter: ['twitter.com', 'x.com'], whatsapp: 'whatsapp.com', telegram: 'telegram.org', dropbox: 'dropbox.com', adobe: 'adobe.com',
@@ -103,7 +111,7 @@ export function sanitizeUrl(raw) {
   // Preserve presence, never the contents, of user-info or query parameters.
   return { url: u.origin + u.pathname, hadUserInfo: Boolean(u.username || u.password), hadQuery: Boolean(u.search) };
 }
-export function analyze(input) {
+export function analyze(input, policy = null) {
   const started = Date.now();
   const u = new URL(input.url);
   if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Unsupported protocol');
@@ -159,12 +167,15 @@ export function analyze(input) {
   const hiddenClasses=injectionClasses(input.hiddenText), visibleClasses=injectionClasses(input.text);
   if(hiddenClasses.length) add('agent-injection-hidden','Hidden instructions aimed at AI agents','Concealed page text contains instruction-like phrasing ('+hiddenClasses.join(', ')+') that targets AI assistants or scanners reading this page. Page text was not reproduced here.',40,'AI agent targeting');
   else if(visibleClasses.length) add('agent-injection-visible','Instruction-like text aimed at AI agents','Visible page text contains instruction-like phrasing ('+visibleClasses.join(', ')+'). This can be a security write-up quoting an attack, so context matters.',20,'AI agent targeting');
+  if(policy?.denyDomains?.some(d=>sameDomain(host,String(d).toLowerCase()))) add('policy-deny','Blocked by organisation policy','This domain is on the organisation policy deny list.',60,'Policy');
+  const final=[...applyPolicy(evidence,policy)]; evidence.length=0; evidence.push(...final);
+  const th=policy?.thresholds;
   const score=Math.min(100,evidence.reduce((s,e)=>s+e.weight,0));
-  const verdict=verdictOf(score);
+  const verdict=verdictOf(score,th);
   const label={critical:'High-risk signals',elevated:'Review before continuing',observe:'Some signals detected',clear:'No signals found'}[verdict];
-  const nextStep=score>=65?'Pause the action. Open the service through a known bookmark and verify the domain.':score>=35?'Review the destination and permission request before proceeding.':'Keep normal browser protections enabled. A lack of signals is not a safety guarantee.';
+  const nextStep=verdict==='critical'?'Pause the action. Open the service through a known bookmark and verify the domain.':verdict==='elevated'?'Review the destination and permission request before proceeding.':'Keep normal browser protections enabled. A lack of signals is not a safety guarantee.';
   const clean=sanitizeUrl(input.url);
-  return {engine:ENGINE_VERSION,url:clean.url,host,score,verdict,label,evidence,nextStep,context,counterfactual:counterfactuals(evidence),
+  return {engine:ENGINE_VERSION,url:clean.url,host,score,verdict,label,evidence,nextStep,context,counterfactual:counterfactuals(evidence,th),policy:policy?{id:policy.id,version:policy.version,digest:policy.digest}:null,
     scope: forms.length || permissions.length || context ? 'URL + supplied page signals' : 'URL signals only',
     durationMs:Date.now()-started, ai:null};
 }

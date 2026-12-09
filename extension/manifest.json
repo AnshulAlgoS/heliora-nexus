@@ -1,17 +1,91 @@
 {
   "manifest_version": 3,
-  "name": "HelioRa Nexus — Browser Defense",
+  "name": "HelioRa Nexus \u2014 Browser Defense",
   "version": "1.0.0",
   "description": "Evidence-led phishing detection, credential guards and a private local investigation workspace.",
-  "permissions": ["storage", "alarms", "declarativeNetRequest"],
-  "host_permissions": ["http://*/*", "https://*/*"],
-  "background": {"service_worker": "worker.js", "type": "module"},
-  "action": {"default_popup": "popup.html", "default_icon": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}},
-  "icons": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
-  "content_scripts": [
-    {"matches": ["http://*/*", "https://*/*"], "js": ["media.js"], "world": "MAIN", "run_at": "document_start"},
-    {"matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle"}
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequest",
+    "declarativeNetRequestFeedback"
   ],
-  "declarative_net_request": {"rule_resources": [{"id": "heliora_trackers", "enabled": false, "path": "rules.json"}]},
-  "web_accessible_resources": [{"resources": ["engine.js"], "matches": ["http://*/*", "https://*/*"]}]
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "media.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "cookies.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "heliora_ads",
+        "enabled": true,
+        "path": "rules_ads.json"
+      },
+      {
+        "id": "heliora_trackers",
+        "enabled": true,
+        "path": "rules_trackers.json"
+      }
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "engine.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
 }

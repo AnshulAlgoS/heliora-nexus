@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="HelioRa Nexus">
 <meta property="og:description" content="Rules decide. AI explains. Every claim is checked.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="logo.png" type="image/png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
 
 <header class="nav" id="top">
   <a class="brand" href="#hero" aria-label="HelioRa Nexus home">
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+    <img src="logo.png" width="34" height="34" alt="" class="logo-img">
     <span>HelioRa <em>NEXUS</em></span>
   </a>
   <nav aria-label="Sections">
@@ -47,7 +47,7 @@
       <a class="btn" href="#try">Try the engine live</a>
     </div>
     <ul class="facts">
-      <li><b data-count="23">23</b><span>explainable signal types</span></li>
+      <li><b data-count="24">24</b><span>explainable signal types</span></li>
       <li><b data-count="8">8</b><span>deterministic claim checks on every AI brief</span></li>
       <li><b>Ed25519</b><span>signed, replayable evidence ledger</span></li>
     </ul>
@@ -134,7 +134,7 @@
       <article class="step" data-step="1">
         <span class="step-n">02</span><h3>Decide</h3>
         <p>A deterministic rules engine turns signals into an evidence list and a 0-100 score. The verdict is a pure function of the evidence. The LLM cannot change it.</p>
-        <code>23 signal types · reproducible · unit-tested</code>
+        <code>24 signal types · reproducible · unit-tested</code>
       </article>
       <article class="step" data-step="2">
         <span class="step-n">03</span><h3>Record</h3>
@@ -282,7 +282,7 @@
         </g>
         <g class="box"><rect x="20" y="150" width="170" height="120" rx="14"/><text x="105" y="190" class="t1">Browser</text><text x="105" y="214" class="t2">MV3 extension</text><text x="105" y="234" class="t2">content script · worker</text><text x="105" y="254" class="t3">many devices · own tokens</text></g>
         <g class="box"><rect x="250" y="150" width="170" height="120" rx="14"/><text x="335" y="190" class="t1">Local server</text><text x="335" y="214" class="t2">per-device auth · 127.0.0.1</text><text x="335" y="234" class="t2">token · origin · CSP</text><text x="335" y="254" class="t3">rate limit · size caps</text></g>
-        <g class="box hot"><rect x="480" y="150" width="170" height="120" rx="14"/><text x="565" y="190" class="t1">Rules engine</text><text x="565" y="214" class="t2">23 signals · pure function</text><text x="565" y="234" class="t2">counterfactuals</text><text x="565" y="254" class="t3">owns the verdict</text></g>
+        <g class="box hot"><rect x="480" y="150" width="170" height="120" rx="14"/><text x="565" y="190" class="t1">Rules engine</text><text x="565" y="214" class="t2">24 signals · pure function</text><text x="565" y="234" class="t2">counterfactuals</text><text x="565" y="254" class="t3">owns the verdict</text></g>
         <g class="box"><rect x="810" y="150" width="170" height="120" rx="14"/><text x="895" y="190" class="t1">Evidence ledger</text><text x="895" y="214" class="t2">append-only · SHA-256</text><text x="895" y="234" class="t2">Ed25519 signatures</text><text x="895" y="254" class="t3">replayable</text></g>
         <g class="box"><rect x="420" y="320" width="170" height="80" rx="14"/><text x="505" y="356" class="t1">LLM explainer</text><text x="505" y="378" class="t3">findings only</text></g>
         <g class="box hot"><rect x="640" y="320" width="170" height="80" rx="14"/><text x="725" y="356" class="t1">Claim verifier</text><text x="725" y="378" class="t3">8 checks · gate</text></g>
@@ -311,12 +311,12 @@
     <div class="two">
       <article class="card" data-reveal>
         <h3>Security</h3>
-        <ul class="list"><li>Binds to 127.0.0.1 only; unexpected Host headers are refused</li><li>Per-install pairing token, compared in constant time</li><li>Origin and content-type checks on every write</li><li>Strict CSP: no inline scripts, no frames, no external connections</li><li>60 requests per minute, 32 KB body cap</li><li>URLs stripped of queries and user-info before storage</li></ul>
+        <ul class="list"><li>Binds to 127.0.0.1 only; unexpected Host headers are refused</li><li>Per-install pairing token and per-device revocable tokens, compared in constant time</li><li>Origin and content-type checks on every write</li><li>Strict CSP: no inline scripts, no frames, no external connections</li><li>60 requests per minute, 32 KB body cap</li><li>URLs stripped of queries and user-info before storage</li><li>Ed25519 keyring with rotation: every signature names its key, so old entries still verify</li><li>Signed, versioned policy bundles recorded in the same hash-chained ledger</li></ul>
       </article>
       <article class="card" data-reveal>
         <h3>Scalability</h3>
-        <ul class="list"><li><b>Built:</b> the engine is a stateless pure function, so it scales horizontally as-is</li><li><b>Built:</b> append-only JSONL ledger, one O(1) write per entry instead of rewriting the file</li><li><b>Built:</b> per-device enrolment with revocable tokens and per-device rate limits, so one workspace takes reports from a fleet</li><li><b>Built:</b> inverted-index correlation: only cases that share an indicator are compared, and campaigns link across devices</li><li><b>Roadmap <span class="tag inline">NEXT</span></b> shared store for multi-node, per-org signing keys, versioned policy bundles</li></ul>
-        <p class="muted small">Today it runs as one process. The signing key lives in that workspace, so signatures prove origin, not external anchoring.</p>
+        <ul class="list"><li>The engine is a stateless pure function: <code>(input, policy)</code> to verdict, so it scales horizontally as-is</li><li>Append-only JSONL ledger, one O(1) write per entry</li><li>Per-device enrolment with revocable tokens and per-device rate limits</li><li>Inverted-index correlation: only cases that share an indicator are compared, and campaigns link across devices</li><li>Edge-to-hub sync: each workspace keeps its own signed chain; a hub checks chain continuity and signatures against keys registered out-of-band, rejects the whole batch on any fault, and correlates campaigns across organisations</li><li>Per-organisation signing keys with rotation, and versioned policy bundles that re-weight signals, move thresholds and deny domains</li></ul>
+        <p class="muted small">Each workspace signs with its own key. Register that public key with a hub and signatures are anchored outside the workspace that made them.</p>
       </article>
     </div>
   </div>
@@ -331,7 +331,7 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 9l6 6 6-6M4 19h16"/></svg>
       Download heliora-nexus-extension.zip
     </a>
-    <p class="meta" data-reveal>Manifest V3 · Chrome, Edge, Brave and other Chromium browsers · 39 KB · SHA-256 <code>b0c2cd91c78d7f89842e8b949e7c4ba0ecde19360b8ede6eed60531aa7cee4c2</code></p>
+    <p class="meta" data-reveal>Manifest V3 · Chrome, Edge, Brave and other Chromium browsers · 52 KB · SHA-256 <code>f3f0f9ce81da61f9d0857c5df699e3cfb5bc1193b57dfc792e0a5a24bf07769c</code></p>
 
     <ol class="install-steps">
       <li data-reveal><b>Unzip</b><span>Extract the downloaded file to a folder you will keep.</span></li>

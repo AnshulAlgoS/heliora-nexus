@@ -8,7 +8,7 @@ rmSync('site', { recursive: true, force: true });
 mkdirSync('site/assets', { recursive: true }); mkdirSync('site/downloads', { recursive: true });
 await build({ entryPoints: ['site-src/main.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', outfile: 'site/assets/app.js', legalComments: 'none' });
 copyFileSync('site-src/style.css', 'site/style.css');
-copyFileSync('web/favicon.svg', 'site/favicon.svg');
+copyFileSync('web/favicon.svg', 'site/favicon.svg'); copyFileSync('site-src/logo.png', 'site/logo.png');
 copyFileSync('dist/heliora-nexus-extension.zip', 'site/downloads/heliora-nexus-extension.zip');
 const zip = readFileSync('site/downloads/heliora-nexus-extension.zip');
 const sha = createHash('sha256').update(zip).digest('hex');

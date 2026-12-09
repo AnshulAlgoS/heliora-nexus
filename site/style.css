@@ -19,7 +19,7 @@ main,.nav,.foot{position:relative;z-index:2}
 /* nav */
 .nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px max(24px,calc((100% - 1180px)/2));background:linear-gradient(#000000e6,#00000000);backdrop-filter:blur(8px)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;color:var(--gold)}
-.brand span{color:var(--text)}.brand em{font:600 .6rem ui-monospace,monospace;letter-spacing:.3em;color:var(--gold);font-style:normal;margin-left:4px}
+.logo-img{border-radius:9px;display:block}.brand span{color:var(--text)}.brand em{font:600 .6rem ui-monospace,monospace;letter-spacing:.3em;color:var(--gold);font-style:normal;margin-left:4px}
 .nav nav{display:flex;gap:26px;font-size:.88rem;color:var(--muted)}
 .nav nav a{transition:color .2s}.nav nav a:hover{color:var(--text)}
 

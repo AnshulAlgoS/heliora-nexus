@@ -11,9 +11,10 @@ Explainable browser defense with auditable AI. Nexus extends [HelioRa](https://g
 
 ## Detection and scale
 
-- **23 explainable signal types** (`SIGNALS` in `shared/engine.js`), including homoglyph-aware brand impersonation, fake human-verification (ClickFix) lures, tech-support and wallet-drainer wording, card forms on risky pages, insecure form submission, free-hosting and shortener abuse, and AI-agent injection. A test fails if a catalogued signal can no longer fire.
+- **24 explainable signal types** (`SIGNALS` in `shared/engine.js`), including homoglyph-aware brand impersonation, fake human-verification (ClickFix) lures, tech-support and wallet-drainer wording, card forms on risky pages, insecure form submission, free-hosting and shortener abuse, and AI-agent injection. A test fails if a catalogued signal can no longer fire.
 - **Fleet-ready ingestion:** each browser enrols with its own revocable token (`POST /api/devices`), scans are tagged per device, and campaigns link across devices.
 - **Append-only JSONL ledger** (O(1) per write; legacy `ledger.json` migrates automatically) and inverted-index campaign correlation.
+- **Policy and keys:** signed, versioned policy bundles (`POST /api/policy`), per-organisation Ed25519 keyring with rotation (`POST /api/keys/rotate`), and edge-to-hub sync (`GET /api/sync/batch`, `POST /api/hub/register`, `POST /api/hub/ingest`).
 - `npm run bench` measures throughput on your machine and writes the numbers the site shows.
 
 ## Architecture

@@ -1,1 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"><title>HelioRa Nexus</title></head><body><header>◈ HELIORA <span>NEXUS</span></header><p class="muted">Your browser. Your boundary.</p><section><small>LATEST PAGE SIGNAL</small><h1 id="score">—</h1><p id="verdict">Browse a page to start monitoring.</p><p id="host" class="muted"></p></section><label for="token">Workspace pairing token</label><input id="token" type="password" placeholder="Copy from workspace → Settings" autocomplete="off"><button id="pair">Pair local workspace</button><p id="status" role="status"></p><label class="toggle"><input type="checkbox" id="trackers"> Enable HelioRa tracker rules</label><a href="http://127.0.0.1:4381" target="_blank" rel="noopener">Open investigation workspace ↗</a><script type="module" src="popup.js"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"><title>HelioRa Nexus</title></head><body>
+<header><img src="icons/icon48.png" width="30" height="30" alt=""><div><b>HELIORA</b> <span>NEXUS</span><small>Your browser. Your boundary.</small></div></header>
+<section class="risk"><div><small>LATEST PAGE SIGNAL</small><h1 id="score">—</h1><p id="verdict" class="muted">Open a page to scan it.</p><p id="host" class="muted mono"></p></div></section>
+<section><small>BLOCKER <em id="since" class="muted"></em></small>
+<div class="stats"><div><b id="n-ads">0</b><span>ads blocked</span></div><div><b id="n-trackers">0</b><span>trackers blocked</span></div><div><b id="n-cookies">0</b><span>cookie banners</span></div></div>
+<label class="row"><span>Block ads</span><input id="ads" type="checkbox"></label>
+<label class="row"><span>Block trackers</span><input id="trackers" type="checkbox"></label>
+<label class="row"><span>Handle cookie banners</span><input id="cookies" type="checkbox"></label>
+<p class="muted small" id="today"></p></section>
+<section><small>LOCAL WORKSPACE</small><input id="token" type="password" placeholder="Pairing token"><button id="pair">Pair</button><p id="status" class="muted small" role="status"></p></section>
+<script type="module" src="popup.js"></script></body></html>

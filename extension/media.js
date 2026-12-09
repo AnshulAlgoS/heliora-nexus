@@ -1,4 +1,3 @@
-// Adapted from HelioRa's MAIN-world getUserMedia interception.
 // Telemetry only: native permission decisions remain with the browser.
 (()=>{
   const report=permission=>window.postMessage({namespace:'heliora-nexus',kind:'permission',permission,userGesture:navigator.userActivation?.isActive===true},location.origin);

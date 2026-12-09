@@ -1,8 +1,8 @@
 # HelioRa Nexus
 
-Explainable browser defense with auditable AI. Nexus extends [HelioRa](https://github.com/AnshulAlgoS/HelioRa) with a local investigation workspace: a deterministic rules engine decides the verdict, an LLM may only explain it, and every claim leaves a verifiable trail.
+Explainable browser defense with auditable AI. A Chrome extension plus a local investigation workspace: a deterministic rules engine decides the verdict, an LLM may only explain it, and every claim leaves a verifiable trail.
 
-## What is new
+## Features
 
 - **Verifiable AI.** A deterministic checker rejects any LLM sentence the evidence does not support (safety certifications, invented domains or numbers, capability claims). The engine also computes counterfactuals ("which signal would flip this verdict"); the LLM only narrates them.
 - **AI-agent injection defense.** Detects concealed text that tries to steer AI assistants or scanners reading a page. Only text that already looks like instructions leaves the page.

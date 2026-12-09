@@ -1,4 +1,3 @@
-// Adapted from HelioRa's quickPhishingCheck, fraud_detector and surveillance guards.
 // Evidence-based rules own the verdict. An LLM may explain it, never override it.
 export const ENGINE_VERSION = 'nexus-1.4';
 // Instruction-like phrases aimed at AI agents / LLM scanners that read a page.

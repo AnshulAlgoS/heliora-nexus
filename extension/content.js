@@ -1,4 +1,3 @@
-// Reworked from HelioRa's fraud_detector and surveillance protection.
 // Inspect form structure only. Never read password, OTP, input values or cookies.
 (async()=>{
   if(location.origin==='http://127.0.0.1:4381'&&location.pathname!=='/lab')return;

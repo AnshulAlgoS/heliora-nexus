@@ -1,6 +1,6 @@
 // Adapted from HelioRa's quickPhishingCheck, fraud_detector and surveillance guards.
 // Evidence-based rules own the verdict. An LLM may explain it, never override it.
-export const ENGINE_VERSION = 'nexus-1.3';
+export const ENGINE_VERSION = 'nexus-1.4';
 // Instruction-like phrases aimed at AI agents / LLM scanners that read a page.
 // Classes (not the matched text) are what the engine reports: page text is untrusted
 // and evidence details are later shown to an LLM, so attacker strings must never flow into them.
@@ -22,7 +22,7 @@ export const SIGNALS = [
   ['url-userinfo','Deception'],['idn','Identity'],['ip-host','Identity'],['brand-impersonation','Identity'],['suspicious-tld','Identity'],['deep-subdomain','Identity'],['high-entropy-host','Identity'],['tunnel-host','Identity'],['url-shortener','Identity'],
   ['http','Transport'],['insecure-submission','Transport'],['credential-egress','Credential access'],['invalid-form','Credential access'],['wallet-secret','Credential access'],['identity-and-login','Credential access'],['card-form-risk','Payment'],
   ['ambient-permission','Privacy'],['pressure','Social engineering'],['clickfix','Social engineering'],['tech-support-scam','Social engineering'],['wallet-drainer','Social engineering'],
-  ['agent-injection-hidden','AI agent targeting'],['agent-injection-visible','AI agent targeting'],['policy-deny','Policy']
+  ['brand-in-path','Identity'],['lure-path','Deception'],['cms-drop-path','Deception'],['keyword-host','Identity'],['agent-injection-hidden','AI agent targeting'],['agent-injection-visible','AI agent targeting'],['policy-deny','Policy']
 ].map(([id, category]) => ({ id, category }));
 // Page-text lures. As with injection phrases, only the class is ever reported, never the page's words.
 const TEXT_CLASSES = [
@@ -33,7 +33,7 @@ const TEXT_CLASSES = [
 export const TEXT_CLASS_IDS = TEXT_CLASSES.map(([id]) => id);
 export function pageTextClasses(text = '') { const s = String(text).slice(0, 6000); return TEXT_CLASSES.filter(([, f]) => f(s)).map(([id]) => id); }
 const SUSPICIOUS_TLDS = new Set(['zip','mov','top','xyz','click','gq','tk','ml','cf','ga','work','country','kim','loan','men','download','review','stream','racing','bid','party','science','date','faith','accountant','cricket','win','buzz','rest']);
-const TUNNEL_SUFFIXES = ['ngrok.io','ngrok-free.app','ngrok.app','trycloudflare.com','loca.lt','serveo.net','localtunnel.me','lhr.life','workers.dev','pages.dev','netlify.app','vercel.app','glitch.me','herokuapp.com','repl.co','replit.dev','web.app','firebaseapp.com','github.io'];
+const TUNNEL_SUFFIXES = ['ngrok.io','ngrok-free.app','ngrok.app','trycloudflare.com','loca.lt','serveo.net','localtunnel.me','lhr.life','workers.dev','pages.dev','netlify.app','vercel.app','glitch.me','herokuapp.com','repl.co','replit.dev','web.app','firebaseapp.com','github.io','godaddysites.com','weeblysite.com','weebly.com','wixsite.com','blogspot.com','webflow.io','framer.website','carrd.co','notion.site','sites.google.com','elementor.cloud','000webhostapp.com','infinityfreeapp.com','azurewebsites.net','appspot.com','r2.dev','ipfs.io','dweb.link','cf-ipfs.com','siasky.net','pythonanywhere.com','weebly.com','wordpress.com','mystrikingly.com','jimdosite.com','ucoz.net','yolasite.com','my.canva.site'];
 const SHORTENERS = new Set(['bit.ly','tinyurl.com','t.co','goo.gl','is.gd','cutt.ly','ow.ly','rebrand.ly','shorturl.at','tiny.cc','buff.ly']);
 function entropy(str) { const c = {}; for (const ch of str) c[ch] = (c[ch] || 0) + 1; return -Object.values(c).reduce((s, n) => s + (n / str.length) * Math.log2(n / str.length), 0); }
 const normLabel = l => l.replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/0/g, 'o').replace(/1/g, 'l').replace(/5/g, 's').replace(/3/g, 'e');
@@ -44,7 +44,7 @@ const sevOf = w => w >= 40 ? 'critical' : w >= 25 ? 'high' : 'medium';
 // The engine stays a pure function: (input, policy) -> verdict.
 export function applyPolicy(evidence, policy) {
   if (!policy) return evidence;
-  const key = id => id.startsWith('brand-') ? 'brand-impersonation' : id, off = new Set(policy.disabled || []);
+  const key = id => id.startsWith('brand-') && id !== 'brand-in-path' ? 'brand-impersonation' : id, off = new Set(policy.disabled || []);
   return evidence.filter(e => !off.has(e.id) && !off.has(key(e.id))).map(e => { const w = policy.weights?.[e.id] ?? policy.weights?.[key(e.id)]; return w === undefined ? e : { ...e, weight: w, severity: sevOf(w) }; });
 }
 const scoreOf = list => Math.min(100, list.reduce((s, e) => s + e.weight, 0));
@@ -86,11 +86,14 @@ export function counterfactuals(evidence, th) {
 export function verdictCore(r) {
   return { engine: r.engine, score: r.score, verdict: r.verdict, evidence: r.evidence.map(e => [e.id, e.weight]), ...(r.policy ? { policy: r.policy.digest } : {}) };
 }
-const BRANDS = { google: 'google.com', microsoft: 'microsoft.com', paypal: 'paypal.com', amazon: 'amazon.com', apple: 'apple.com', github: 'github.com', netflix: 'netflix.com',
-  facebook: 'facebook.com', instagram: 'instagram.com', linkedin: 'linkedin.com', twitter: ['twitter.com', 'x.com'], whatsapp: 'whatsapp.com', telegram: 'telegram.org', dropbox: 'dropbox.com', adobe: 'adobe.com',
-  docusign: ['docusign.com', 'docusign.net'], coinbase: 'coinbase.com', binance: 'binance.com', metamask: 'metamask.io', stripe: 'stripe.com', steam: ['steampowered.com', 'steamcommunity.com'], discord: 'discord.com',
+const BRANDS = { google: ['google.com','googleapis.com','gstatic.com','googleusercontent.com','googlevideo.com','googletagmanager.com','googlesyndication.com','google-analytics.com','googleadservices.com','goo.gl','youtube.com','ytimg.com','doubleclick.net','gmail.com','withgoogle.com','googlesource.com','googletagservices.com','googledomains.com','googleblog.com','blog.google','google.dev','google.org','googlecode.com','gvt1.com','gvt2.com','ggpht.com','recaptcha.net'], microsoft: ['microsoft.com','microsoftonline.com','windows.net','live.com','office.com','office365.com','msn.com','azure.com','bing.com','skype.com','msecnd.net','microsoft.net','sharepoint.com','windows.com','xbox.com','outlook.com','azureedge.net','msauth.net','msftauth.net'], paypal: ['paypal.com','paypalobjects.com','paypal.me'], amazon: ['amazon.com','amazonaws.com','amazon-adsystem.com','media-amazon.com','amazon.co.uk','amazon.de','amazon.in','amazon.co.jp','amazon.fr','amazon.ca','amazonvideo.com','amazon.dev','a2z.com','amazontrust.com'], apple: ['apple.com','apple-dns.net','icloud.com','mzstatic.com','cdn-apple.com','apple-cloudkit.com','icloud-content.com'], github: ['github.com','githubusercontent.com','githubassets.com','github.io','githubapp.com'], netflix: ['netflix.com','nflxso.net','nflximg.net','nflxvideo.net','nflxext.com'],
+  facebook: ['facebook.com','fbcdn.net','fb.com','facebook.net','fbsbx.com','fb.me'], instagram: ['instagram.com','cdninstagram.com'], linkedin: 'linkedin.com', twitter: ['twitter.com', 'x.com'], whatsapp: ['whatsapp.com','whatsapp.net','wa.me'], telegram: ['telegram.org','telegram.me','t.me','telegra.ph','telesco.pe'], dropbox: 'dropbox.com', adobe: ['adobe.com','adobe.net','adobedc.net','adobecc.com','adobeexchange.com','adobelogin.com','adobe.io','adobedtm.com','adobelogin.com','typekit.net','adobesc.com','adobeccstatic.com','behance.net'],
+  docusign: ['docusign.com', 'docusign.net'], coinbase: 'coinbase.com', binance: 'binance.com', metamask: 'metamask.io', stripe: 'stripe.com', steam: ['steampowered.com','steamcommunity.com','steamserver.net','steamstatic.com','steamcontent.com','steamgames.com'], discord: ['discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discord.new'],
   paytm: 'paytm.com', phonepe: 'phonepe.com', hdfc: 'hdfcbank.com', icici: 'icicibank.com' };
+// Big brands own their name under most country TLDs (google.cn, amazon.co.jp). Abused free TLDs are not exempt.
+const CC_OWNED = new Set(['google','amazon','microsoft','apple','facebook','netflix']), FREE_CC = new Set(['tk','ml','cf','ga','gq']);
 export function sameDomain(host, domain) { return host === domain || host.endsWith('.' + domain); }
+function ccOwned(host, brand) { const p = host.split('.'); if (!CC_OWNED.has(brand)) return false; const t = p.at(-1), l2 = p.at(-2), l3 = p.at(-3); return (t.length === 2 && !FREE_CC.has(t) && l2 === brand) || (t.length === 2 && ['co','com'].includes(l2) && l3 === brand); }
 function similar(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;
   const d = Array.from({length:a.length+1}, (_,i)=>[i]);
@@ -126,7 +129,7 @@ export function analyze(input, policy = null) {
   let impersonation=false;
   for(const [brand,dom] of Object.entries(BRANDS)) {
     const domains=[].concat(dom), domain=domains[0];
-    if(domains.some(d=>sameDomain(host,d))) continue;
+    if(domains.some(d=>sameDomain(host,d))||ccOwned(host,brand)) continue;
     const labels=host.split('.').slice(0,-1);
     const hit=label=>{
       const n=normLabel(label), tokens=label.split(/[-_]/).map(normLabel);
@@ -143,6 +146,18 @@ export function analyze(input, policy = null) {
   if(!isIp){const noisy=hostLabels.slice(0,-1).find(l=>l.length>=14&&(entropy(l)>3.7||(entropy(l)>3.4&&(l.match(/\d/g)||[]).length>=3)));if(noisy){hostSuspicious=true;add('high-entropy-host','Random-looking subdomain','A long, high-entropy label suggests a machine-generated address, common in disposable phishing infrastructure.',15,'Identity');}}
   if(tunnel)add('tunnel-host','Free hosting or tunnel service',credential?'A credential form is hosted on a free hosting or tunneling service, a pattern common in short-lived phishing.':'The page runs on a free hosting or tunneling service. Many are legitimate; this alone does not prove abuse.',credential?30:8,'Identity');
   if(shortener)add('url-shortener','URL shortener','The destination is a link shortener, which hides where the link really leads.',10,'Deception');
+  // Path and host wording. The URL path is not secret and is kept by sanitizeUrl, so these work for stored URLs too.
+  const brandHost=Object.entries(BRANDS).some(([b,ds])=>ccOwned(host,b)||[].concat(ds).some(d=>sameDomain(host,d)));
+  const pathTokens=decodeURIComponent(u.pathname.replace(/%(?![0-9a-f]{2})/gi,'')).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const LURE_WORDS=['login','signin','verify','secure','account','update','confirm','webscr','banking','password','authenticate','validate','recover','suspended'];
+  if(!brandHost){
+    const pb=Object.keys(BRANDS).find(b=>pathTokens.some(t=>t===b||(b.length>=5&&t.startsWith(b))));
+    if(pb) add('brand-in-path','Brand name in the page path','The path mentions '+pb+' but the domain is not '+pb+'. Phishing kits often copy a brand into the path of an unrelated site.',25,'Identity');
+    if(pathTokens.some(t=>LURE_WORDS.includes(t))) add('lure-path','Sign-in wording in the path','The path contains sign-in or verification wording on an unfamiliar domain. Common on legitimate sites, so this is weak evidence.',8,'Deception');
+    if(/\/(?:wp-admin|wp-includes|wp-content|wp-json|cgi-bin|administrator)\//i.test(u.pathname)&&(/\.(?:php|html?)$/i.test(u.pathname)||pathTokens.some(t=>LURE_WORDS.includes(t)))) add('cms-drop-path','Page inside a CMS system folder','A sign-in style page served from a website\'s system folders is the typical footprint of a hacked site hosting a phishing kit.',15,'Deception');
+    const hw=host.split('.').slice(0,-1).join('.').split(/[.\-_]/);
+    if(hw.some(t=>['login','signin','secure','verify','account','update','support','wallet','billing','auth','recovery','helpdesk'].includes(t))&&(host.match(/-/g)||[]).length>=1) add('keyword-host','Security wording in the domain name','The domain itself uses words like login, secure or verify with hyphens, a common way to look official.',15,'Identity');
+  }
   if(u.protocol==='http:') add('http','Unencrypted page',credential?'A credential form is served over HTTP.':'HTTP does not protect page traffic in transit.',credential?40:15,'Transport');
   for(const f of forms) {
     if(!f.hasPassword && !f.hasOtp) continue;

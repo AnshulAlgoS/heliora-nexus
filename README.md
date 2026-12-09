@@ -9,6 +9,13 @@ Explainable browser defense with auditable AI. Nexus extends [HelioRa](https://g
 - **Campaign correlation.** Scans on different hosts that share a credential collector or IP range are linked into one campaign, locally.
 - **Signed, replayable verdicts.** Every ledger entry is Ed25519-signed beside a SHA-256 hash chain. Each scan stores its redacted input and an engine-version hash, so any verdict can be re-derived.
 
+## Detection and scale
+
+- **23 explainable signal types** (`SIGNALS` in `shared/engine.js`), including homoglyph-aware brand impersonation, fake human-verification (ClickFix) lures, tech-support and wallet-drainer wording, card forms on risky pages, insecure form submission, free-hosting and shortener abuse, and AI-agent injection. A test fails if a catalogued signal can no longer fire.
+- **Fleet-ready ingestion:** each browser enrols with its own revocable token (`POST /api/devices`), scans are tagged per device, and campaigns link across devices.
+- **Append-only JSONL ledger** (O(1) per write; legacy `ledger.json` migrates automatically) and inverted-index campaign correlation.
+- `npm run bench` measures throughput on your machine and writes the numbers the site shows.
+
 ## Architecture
 
 ```

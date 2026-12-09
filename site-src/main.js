@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { analyze, SCENARIOS } from '../shared/engine.js';
+import { analyze, SCENARIOS, SIGNALS } from '../shared/engine.js';
 import { verifyBrief } from '../server/verify-claims.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -11,15 +11,16 @@ const GOLD = 0xFDB813;
 
 /* ───────────────────────── 3D world ───────────────────────── */
 // Scroll state, tweened by GSAP and read every frame by the renderer.
-const S = { coreX: 2.3, coreY: 0, coreS: 1.3, pipe: 0, pipeX: 0, camZ: 9, spread: 1, dim: 1, spin: 1 };
+const S = { coreX: 2.3, coreY: 0, coreS: 1.3, pipe: 0, pipeX: 0, camZ: 9, spread: 1, dim: 1, spin: 1, grid: 1 };
 const SCENES = [
-  ['#problem',      { coreX: -3.2, coreY: 0.6, coreS: 0.9, pipe: 0, camZ: 9.5, spread: 1, dim: .5, spin: 2.2 }],
-  ['#how',          { coreX: -9,   coreY: 3,   coreS: 0.001, pipe: 1, camZ: 12, spread: 1, dim: 1, spin: 1 }],
-  ['#features',     { coreX: 3.4,  coreY: 0,   coreS: 1.05, pipe: 0, camZ: 9.5, spread: 1, dim: .42, spin: 1.4 }],
-  ['#try',          { coreX: 0,    coreY: 0,   coreS: 0.8, pipe: 0, camZ: 11, spread: 1.15, dim: .2, spin: .6 }],
-  ['#privacy',      { coreX: -3,   coreY: 0,   coreS: 0.8, pipe: 0, camZ: 10, spread: 1, dim: .3, spin: 1 }],
-  ['#architecture', { coreX: 3,    coreY: -1,  coreS: 0.8, pipe: 0, camZ: 11, spread: 1, dim: .22, spin: .8 }],
-  ['#install',      { coreX: 0,    coreY: 0.1, coreS: 1.9, pipe: 0, camZ: 9, spread: .28, dim: .9, spin: 1.6 }]
+  ['#problem',      { coreX: -3.2, coreY: 0.6, coreS: 0.9, pipe: 0, camZ: 9.5, spread: 1, dim: .5, spin: 2.2, grid: 0.4 }],
+  ['#action',       { coreX: 3.8,  coreY: 1,   coreS: 0.6, pipe: 0, camZ: 11, spread: 1, dim: .3, spin: 1, grid: .25 }],
+  ['#how',          { coreX: -9,   coreY: 3,   coreS: 0.001, pipe: 1, camZ: 12, spread: 1, dim: 1, spin: 1, grid: 0 }],
+  ['#features',     { coreX: 3.4,  coreY: 0,   coreS: 1.05, pipe: 0, camZ: 9.5, spread: 1, dim: .42, spin: 1.4, grid: 0.2 }],
+  ['#try',          { coreX: 0,    coreY: 0,   coreS: 0.8, pipe: 0, camZ: 11, spread: 1.15, dim: .2, spin: .6, grid: 0 }],
+  ['#privacy',      { coreX: -3,   coreY: 0,   coreS: 0.8, pipe: 0, camZ: 10, spread: 1, dim: .3, spin: 1, grid: 0.15 }],
+  ['#architecture', { coreX: 3,    coreY: -1,  coreS: 0.8, pipe: 0, camZ: 11, spread: 1, dim: .22, spin: .8, grid: 0 }],
+  ['#install',      { coreX: 0,    coreY: 0.1, coreS: 1.9, pipe: 0, camZ: 9, spread: .28, dim: .9, spin: 1.6, grid: 1 }]
 ];
 
 const canvas = $('#gl');
@@ -62,6 +63,13 @@ if (renderer) {
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const field = new THREE.Points(pg, track(new THREE.PointsMaterial({ size: .045, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), .85));
   scene.add(field);
+
+  // Perspective grid floor, fading with distance, drifting toward the camera.
+  const gp = [], gc = [], HALF = 22, gcol = (x, z) => { const f = Math.max(0, 1 - Math.hypot(x, z) / HALF); return [.99 * f, .72 * f, .07 * f]; };
+  for (let i = -HALF; i <= HALF; i++) { for (const [x, z] of [[i, -HALF], [i, HALF], [-HALF, i], [HALF, i]]) { gp.push(x, 0, z); gc.push(...gcol(x, z)); } }
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3));
+  const grid = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  grid.position.y = -3.6; scene.add(grid);
 
   // Pipeline world: five stages joined by a path with data packets flowing along it.
   const pipe = new THREE.Group(), GAP = 4.4, STAGES = [
@@ -115,6 +123,7 @@ if (renderer) {
     field.rotation.y = t * .012 + mouse.sx * .15; field.rotation.x = mouse.sy * .1;
     field.scale.setScalar(S.spread);
 
+    grid.visible = S.grid > .01; grid.material.opacity = .55 * S.grid; grid.position.z = (t * .45) % 1;
     const pipeVis = S.pipe;
     pipe.visible = pipeVis > .01;
     nodes.forEach((n, i) => { n.rotation.y = t * (.25 + i * .06); n.rotation.x = t * .12; n.scale.setScalar(Math.max(.001, pipeVis)); });
@@ -142,7 +151,7 @@ function buildScroll() {
   if (reduce) return;
   const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const at = sel => Math.min(1, Math.max(0, (document.querySelector(sel).offsetTop - innerHeight * .55) / max));
-  gsap.set(S, { coreX: 2.3, coreY: 0, coreS: 1.3, pipe: 0, camZ: 9, spread: 1, dim: 1, spin: 1 });
+  gsap.set(S, { coreX: 2.3, coreY: 0, coreS: 1.3, pipe: 0, camZ: 9, spread: 1, dim: 1, spin: 1, grid: 1 });
   master = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: document.body, start: 0, end: 'bottom bottom', scrub: 1.1 } });
   // Each scene's state holds across its section and eases in just before the section arrives.
   let prevEnd = 0;
@@ -232,3 +241,67 @@ $('#p-good').onclick = setGood; $('#p-bad').onclick = setBad;
 f.brief.addEventListener('input', checkBrief);
 run(); setGood();
 chips.firstChild?.classList.add('on');
+
+/* ───────────────────── graphics layer ───────────────────── */
+// Signal marquee, generated from the engine's own catalogue.
+{ const tr = $('#marquee-track'); if (tr) { const ids = SIGNALS.map(x => x.id.replace(/^brand-impersonation$/, 'brand-impersonation')); tr.append(...[...ids, ...ids].map(id => el('span', '', id))); } }
+
+// Cursor spotlight.
+addEventListener('pointermove', e => { document.documentElement.style.setProperty('--x', e.clientX + 'px'); document.documentElement.style.setProperty('--y', e.clientY + 'px'); });
+
+// Count-up numbers.
+document.querySelectorAll('[data-count]').forEach(n => {
+  const end = Number(String(n.dataset.count).replace(/,/g, '')); if (!isFinite(end) || reduce) return;
+  const o = { v: 0 }; n.textContent = '0';
+  ScrollTrigger.create({ trigger: n, start: 'top 92%', once: true, onEnter: () => gsap.to(o, { v: end, duration: 1.6, ease: 'power2.out', onUpdate: () => { n.textContent = Math.round(o.v).toLocaleString('en-US'); } }) });
+});
+
+// Floating live alerts in the hero, scored by the real engine.
+{
+  const box = $('#alerts');
+  if (box) {
+    const defs = [SCENARIOS[0], SCENARIOS[1], SCENARIOS[2],
+      { url: 'https://secure-check.top/captcha', text: 'Verify you are human. Press Win+R, then Ctrl+V and Enter.' },
+      { url: 'https://paypa1-login.test/in', text: 'x', forms: [{ hasPassword: true, action: 'https://drop.test/s' }] },
+      { url: 'https://free-airdrop.xyz/', text: 'Connect your wallet to claim your free airdrop' }];
+    const items = defs.map(d => { const r = analyze(d), top = [...r.evidence].sort((a, b) => b.weight - a.weight)[0]; return { host: r.host, title: top ? top.title : 'No signals', score: r.score }; });
+    let i = 0;
+    const push = () => {
+      const d = items[i++ % items.length], n = el('div', 'alert' + (d.score >= 65 ? ' crit' : ''));
+      const t = el('div'); t.append(el('b', '', d.title), el('span', '', d.host)); n.append(t, el('em', '', String(d.score)));
+      box.prepend(n); if (!reduce) gsap.from(n, { x: 60, opacity: 0, duration: .7, ease: 'power3.out' });
+      if (box.children.length > 3) { const old = box.lastChild; if (reduce) old.remove(); else gsap.to(old, { opacity: 0, duration: .4, onComplete: () => old.remove() }); }
+    };
+    push(); push(); push(); if (!reduce) setInterval(() => { if (!document.hidden) push(); }, 2600);
+  }
+}
+
+// "See it in action": scripted replay of the credential guard, filled from the engine's real findings.
+{
+  const page = $('#m-page');
+  if (page) {
+    const guard = $('#m-guard'), cur = $('#m-cursor'), pw = $('#m-pw'), go = $('#m-go'), popup = $('#m-popup'), badge = $('#m-badge'), ring = $('#m-ring'), sc = $('#m-score'), rip = $('#m-ripple');
+    const r = analyze(SCENARIOS.find(x => x.id === 'credential-trap'));
+    r.evidence.forEach(e => { $('#m-ev').append(el('li', '', e.detail.split('. ')[0].replace(/\.$/, '') + '.')); const li = el('li'); li.append(el('span', '', e.title), el('em', '', '+' + e.weight)); $('#m-list').append(li); });
+    const o = { n: 0, score: 0 }, dest = () => { const p = page.getBoundingClientRect(), g = go.getBoundingClientRect(); return { x: g.left - p.left + g.width * .6, y: g.top - p.top + g.height * .45 }; };
+    const final = () => { guard.style.cssText = 'opacity:1;visibility:visible'; popup.style.transform = 'none'; sc.textContent = badge.textContent = r.score; ring.style.strokeDashoffset = 326.7 * (1 - r.score / 100); };
+    if (reduce) final();
+    else {
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: 1.2, onRepeat: () => tl.invalidate(), scrollTrigger: { trigger: '#browser', start: 'top 80%', end: 'bottom 5%', toggleActions: 'play pause resume pause' } });
+      tl.set(guard, { autoAlpha: 0 }).set(popup, { xPercent: 130, x: 0 }).set(cur, { opacity: 0, x: () => page.clientWidth * .78, y: () => page.clientHeight * .92 })
+        .call(() => { pw.textContent = ''; badge.textContent = sc.textContent = '0'; ring.style.strokeDashoffset = 326.7; o.n = 0; o.score = 0; })
+        .to(cur, { opacity: 1, duration: .3 })
+        .to(o, { n: 9, duration: 1.2, ease: 'none', onUpdate: () => { pw.textContent = '•'.repeat(Math.round(o.n)); } }, '+=.2')
+        .to(cur, { x: () => dest().x, y: () => dest().y, duration: 1.1, ease: 'power2.inOut' }, '+=.2')
+        .to(go, { scale: .95, duration: .12, yoyo: true, repeat: 1 })
+        .fromTo(rip, { scale: .4, opacity: 1 }, { scale: 3.2, opacity: 0, duration: .6 }, '<')
+        .to(guard, { autoAlpha: 1, duration: .4 }, '+=.05')
+        .from('#m-guard article', { y: 30, scale: .96, duration: .5, ease: 'power3.out' }, '<')
+        .from('#m-ev li', { x: -16, opacity: 0, stagger: .22, duration: .4 }, '+=.1')
+        .to(popup, { xPercent: 0, duration: .6, ease: 'power3.out' }, '-=.2')
+        .to(o, { score: r.score, duration: 1.1, ease: 'power2.out', onUpdate: () => { const v = Math.round(o.score); sc.textContent = badge.textContent = v; ring.style.strokeDashoffset = 326.7 * (1 - o.score / 100); } }, '<')
+        .from('#m-list li', { opacity: 0, x: 12, stagger: .15, duration: .3 }, '<.3')
+        .to({}, { duration: 2.8 });
+    }
+  }
+}

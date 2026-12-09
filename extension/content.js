@@ -2,13 +2,15 @@
 // Inspect form structure only. Never read password, OTP, input values or cookies.
 (async()=>{
   if(location.origin==='http://127.0.0.1:4381'&&location.pathname!=='/lab')return;
-  const {analyze,injectionClasses}=await import(chrome.runtime.getURL('engine.js'));
+  const {analyze,injectionClasses,pageTextClasses}=await import(chrome.runtime.getURL('engine.js'));
   let permissions=[],timer;const allowed=new WeakSet();
-  const forms=()=>[...document.forms].slice(0,20).map(f=>({hasPassword:!!f.querySelector('input[type="password"]'),hasOtp:!!f.querySelector('input[autocomplete="one-time-code"]'),action:f.action}));
+  const forms=()=>[...document.forms].slice(0,20).map(f=>({hasPassword:!!f.querySelector('input[type="password"]'),hasOtp:!!f.querySelector('input[autocomplete="one-time-code"]'),hasCard:!!f.querySelector('input[autocomplete="cc-number"],input[name*="card" i][inputmode="numeric"]'),action:f.action}));
   // Agent-injection probe: only text that already looks like instructions to an AI is ever sent; ordinary page text never leaves the page.
   const concealed=el=>{for(let n=el,i=0;n&&n.nodeType===1&&i<6;n=n.parentElement,i++){const s=getComputedStyle(n);if(n.hidden||n.getAttribute('aria-hidden')==='true'||s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<0.05||parseFloat(s.fontSize)<3||s.color===s.backgroundColor)return true;const r=n.getBoundingClientRect();if(r.width&&(r.right<0||r.bottom<0||r.left>innerWidth+2000))return true;}return false;};
   const probe=()=>{const hidden=[],visible=[];if(!document.body)return {hidden,visible};const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n=w.nextNode(),i=0;n&&i<800&&(hidden.length+visible.length)<4;n=w.nextNode(),i++){const t=n.nodeValue.trim();if(t.length<12||!injectionClasses(t).length)continue;(concealed(n.parentElement)?hidden:visible).push(t.slice(0,300));}return {hidden,visible};};
-  const collect=()=>{const p=probe();return {url:location.href,text:(document.title+' '+(document.querySelector('h1')?.textContent||'')+' '+p.visible.join(' ')).slice(0,900),hiddenText:p.hidden.join(' ').slice(0,900),forms:forms(),permissions};};
+  // Scam-lure classes are classified in the browser; only the class names are sent, never the page's words.
+  let lureAt=0,lureCache=[];const lures=()=>{if(Date.now()-lureAt>3000){lureAt=Date.now();lureCache=pageTextClasses((document.body?.innerText||'').slice(0,15000));}return lureCache;};
+  const collect=()=>{const p=probe();return {url:location.href,text:(document.title+' '+(document.querySelector('h1')?.textContent||'')+' '+p.visible.join(' ')).slice(0,900),hiddenText:p.hidden.join(' ').slice(0,900),lures:lures(),forms:forms(),permissions};};
   const scan=()=>chrome.runtime.sendMessage({type:'SCAN',data:collect()}).catch(()=>{});
   scan();
   new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(scan,1200);}).observe(document.documentElement,{childList:true,subtree:true});

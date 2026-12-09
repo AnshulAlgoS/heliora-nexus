@@ -1,0 +1,13 @@
+{
+  "measuredAt": "2026-12-09T13:58:24.197Z",
+  "node": "v20.19.4",
+  "machine": "Apple M3",
+  "platform": "darwin/arm64",
+  "engineScansPerSec": 22698,
+  "engineMicrosPerScan": 44.06,
+  "ledgerSignedAppendsPerSec": 11761,
+  "ledgerVerifyEntriesPerSec": 394418,
+  "correlationCases": 20000,
+  "correlationMs": 71,
+  "campaignsFound": 2000
+}

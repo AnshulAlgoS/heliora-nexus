@@ -13,5 +13,8 @@ copyFileSync('dist/heliora-nexus-extension.zip', 'site/downloads/heliora-nexus-e
 const zip = readFileSync('site/downloads/heliora-nexus-extension.zip');
 const sha = createHash('sha256').update(zip).digest('hex');
 const size = (statSync('site/downloads/heliora-nexus-extension.zip').size / 1024).toFixed(0) + ' KB';
-writeFileSync('site/index.html', readFileSync('site-src/index.html', 'utf8').replace('{{ZIP_SIZE}}', size).replace('{{ZIP_SHA}}', sha));
+const { SIGNALS } = await import('../shared/engine.js');
+const bench = JSON.parse(readFileSync('site-src/bench.json', 'utf8')), n = x => Number(x).toLocaleString('en-US');
+const vars = { ZIP_SIZE: size, ZIP_SHA: sha, SIGNALS: SIGNALS.length, B_SCANS: n(bench.engineScansPerSec), B_US: bench.engineMicrosPerScan, B_APPENDS: n(bench.ledgerSignedAppendsPerSec), B_VERIFY: n(bench.ledgerVerifyEntriesPerSec), B_CORR: bench.correlationMs, B_CASES: n(bench.correlationCases), B_CAMPAIGNS: n(bench.campaignsFound), B_MACHINE: bench.machine, B_NODE: bench.node.replace(/^v/, '') };
+writeFileSync('site/index.html', readFileSync('site-src/index.html', 'utf8').replace(/\{\{(\w+)\}\}/g, (m, k) => { if (!(k in vars)) throw new Error('Unfilled placeholder ' + k); return vars[k]; }));
 console.log('Site built: site/  (zip ' + size + ', sha256 ' + sha.slice(0, 12) + '…)');

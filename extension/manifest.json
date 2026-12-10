@@ -61,6 +61,40 @@
         "cookies.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "popup-guard.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "popups-bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "css": [
+        "cosmetic.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "declarative_net_request": {
@@ -74,6 +108,11 @@
         "id": "heliora_trackers",
         "enabled": true,
         "path": "rules_trackers.json"
+      },
+      {
+        "id": "heliora_popups",
+        "enabled": true,
+        "path": "rules_popups.json"
       }
     ]
   },

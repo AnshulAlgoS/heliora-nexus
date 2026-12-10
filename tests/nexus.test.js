@@ -252,3 +252,26 @@ test('URL signals: brand-owned domains and country TLDs are not impersonation; l
   assert.ok(analyze({url:'https://google-secure.xyz/'}).evidence.some(e=>e.id==='brand-google'));
   assert.ok(!analyze({url:'https://www.paypal.com/signin'}).evidence.some(e=>e.id==='brand-in-path'||e.id==='lure-path'));
 });
+
+import {newTabVerdict,redirectVerdict} from '../extension/popup-policy.js';
+test('new tabs: user-asked tabs are allowed; script pop-unders and later redirects are closed', () => {
+  const src='https://stream.example.com/watch/1';
+  // pop-under to an ad site, user last clicked something else
+  assert.equal(newTabVerdict({url:'https://ads.bad.test/x',sourceUrl:src,intent:{href:'',ageMs:100,ctxMs:1e9}}),'close');
+  assert.equal(newTabVerdict({url:'https://ads.bad.test/x',sourceUrl:src,intent:{href:'https://stream.example.com/next',ageMs:100,ctxMs:1e9}}),'close','a click on another link does not excuse an ad tab');
+  // user clicked exactly that link
+  assert.equal(newTabVerdict({url:'https://other.test/page#a',sourceUrl:src,intent:{href:'https://other.test/page',ageMs:300,ctxMs:1e9}}),'allow');
+  assert.equal(newTabVerdict({url:'https://other.test/page',sourceUrl:src,intent:{href:'https://other.test/page',ageMs:9000,ctxMs:1e9}}),'close','stale click does not count');
+  // right-click "open in new tab"
+  assert.equal(newTabVerdict({url:'https://other.test/p',sourceUrl:src,intent:{href:'',ageMs:9e5,ctxMs:2000}}),'allow');
+  // sign-in popup, blank and same-site tabs
+  assert.equal(newTabVerdict({url:'https://accounts.google.com/o/oauth',sourceUrl:src,intent:null}),'allow');
+  assert.equal(newTabVerdict({url:'about:blank',sourceUrl:src,intent:null}),'watch');
+  assert.equal(newTabVerdict({url:'https://stream.example.com/out?u=1',sourceUrl:src,intent:null}),'watch');
+  assert.equal(newTabVerdict({url:'https://stream.example.com/out?u=1',sourceUrl:'chrome://newtab',intent:null}),'allow');
+  // watched tab: leaving the opener's site is closed, staying is fine
+  assert.equal(redirectVerdict({url:'https://ads.bad.test/landing',sourceUrl:src}),'close');
+  assert.equal(redirectVerdict({url:'https://cdn.example.com/video',sourceUrl:src}),'allow');
+  assert.equal(redirectVerdict({url:'https://accounts.google.com/x',sourceUrl:src}),'allow');
+  assert.equal(redirectVerdict({url:'https://www.shop.co.uk/a',sourceUrl:'https://m.shop.co.uk/b'}),'allow','co.uk is one site');
+});

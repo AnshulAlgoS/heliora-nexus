@@ -1,4 +1,5 @@
 import {analyze,sanitizeUrl,redact} from './engine.js';
+import {newTabVerdict,redirectVerdict} from './popup-policy.js';
 const BASE='http://127.0.0.1:4381';
 async function post(path,payload){const {pairToken}=await chrome.storage.local.get('pairToken');if(!pairToken)throw new Error('Pair the extension first.');const res=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+pairToken},body:JSON.stringify(payload)});if(!res.ok)throw new Error('Workspace unavailable or pairing token invalid.');return res.json();}
 chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create('heartbeat',{periodInMinutes:1}));
@@ -36,3 +37,21 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
 // Blocker counters. Rule-match feedback is available to unpacked extensions; ids 1000-1999 are ads, 2000-2999 trackers.
 async function bump(kind){const {blockStats={}}=await chrome.storage.local.get('blockStats');const day=new Date().toISOString().slice(0,10);if(blockStats.day!==day){blockStats.today={ads:0,trackers:0,cookies:0,popups:0};blockStats.day=day;}blockStats.total=blockStats.total||{ads:0,trackers:0,cookies:0};blockStats.today=blockStats.today||{ads:0,trackers:0,cookies:0};blockStats.total[kind]=(blockStats.total[kind]||0)+1;blockStats.today[kind]=(blockStats.today[kind]||0)+1;await chrome.storage.local.set({blockStats});}
 chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(info=>{const id=info.rule.ruleId;bump(id>=3000?'popups':id>=2000?'trackers':'ads').catch(()=>{});});
+
+// New tabs a page opens by itself. A tab the user asked for (clicked link, right-click "open in new tab") is allowed;
+// the rest are closed, and a tab that later redirects to another site is closed too.
+const born=new Map();
+chrome.webNavigation.onCreatedNavigationTarget.addListener(async d=>{
+  try{
+    const {blocker={}}=await chrome.storage.local.get('blocker');if(blocker.popups===false)return;
+    const src=await chrome.tabs.get(d.sourceTabId);let intent=null;
+    try{intent=await chrome.tabs.sendMessage(d.sourceTabId,{type:'INTENT_QUERY'},{frameId:0});}catch{}
+    const v=newTabVerdict({url:d.url,sourceUrl:src.url,intent});
+    if(v==='close'){await chrome.tabs.remove(d.tabId);await bump('popups');return;}
+    if(v==='watch'){born.set(d.tabId,{sourceUrl:src.url});setTimeout(()=>born.delete(d.tabId),30000);}
+  }catch{}
+});
+chrome.webNavigation.onBeforeNavigate.addListener(async d=>{
+  if(d.frameId!==0)return;const b=born.get(d.tabId);if(!b)return;
+  if(redirectVerdict({url:d.url,sourceUrl:b.sourceUrl})==='close'){born.delete(d.tabId);try{await chrome.tabs.remove(d.tabId);await bump('popups');}catch{}}
+});

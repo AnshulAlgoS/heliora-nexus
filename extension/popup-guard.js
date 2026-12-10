@@ -12,7 +12,8 @@
   window.open = function (url, ...rest) {
     if (!on()) return realOpen.call(this, url, ...rest);
     let u; try { u = new URL(url || 'about:blank', location.href); } catch { return realOpen.call(this, url, ...rest); }
-    const cross = /^https?:$/.test(u.protocol) && site(u.hostname) !== site(location.hostname);
+    const inFrame = window.top !== window;   // ads live in iframes; a frame has no business opening windows
+    const cross = /^https?:$/.test(u.protocol) && (inFrame || site(u.hostname) !== site(location.hostname));
     if (cross && !TRUSTED.test(u.hostname)) { tell('popup'); return null; }   // browsers return null for a blocked pop-up
     return realOpen.call(this, url, ...rest);
   };
@@ -28,6 +29,11 @@
       e.stopImmediatePropagation(); e.preventDefault(); t.remove(); tell('overlay');
     }
   }, true);
+  addEventListener('click', e => {
+    if (!on() || e.isTrusted) return;
+    const a = e.target instanceof Element && e.target.closest('a[href]'); if (!a) return;
+    try { const u = new URL(a.href, location.href); if (/^https?:$/.test(u.protocol) && site(u.hostname) !== site(location.hostname) && !TRUSTED.test(u.hostname)) { e.stopImmediatePropagation(); e.preventDefault(); tell('popup'); } } catch {}
+  }, true);
   // Links that try to open a different site in a new tab from a script-made click.
   const realClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
@@ -36,4 +42,26 @@
     }
     return realClick.call(this);
   };
+
+  // Redirects: the page's own script sends this tab to another site. A real link click or form submit is "user initiated" and passes.
+  let allowed = '', toastEl = null;
+  const toast = url => {
+    if (!document.documentElement) return; if (toastEl) toastEl.remove();
+    const host = document.createElement('div'), sh = host.attachShadow({ mode: 'closed' }), box = document.createElement('div'), msg = document.createElement('span'), b1 = document.createElement('button'), b2 = document.createElement('button');
+    box.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;display:flex;gap:12px;align-items:center;background:#0b0b0b;color:#eee;border:1px solid #FDB813;border-radius:12px;padding:10px 14px;font:13px system-ui,sans-serif;box-shadow:0 10px 40px #000a;max-width:90vw';
+    let dest = url; try { dest = new URL(url).hostname; } catch {}
+    msg.textContent = 'HelioRa stopped a redirect to ' + dest; b1.textContent = 'Allow once'; b2.textContent = '✕';
+    for (const b of [b1, b2]) b.style.cssText = 'cursor:pointer;border:0;border-radius:8px;padding:6px 10px;font-weight:700;' + (b === b1 ? 'background:#FDB813;color:#000' : 'background:#262626;color:#ccc');
+    b1.onclick = () => { allowed = url; host.remove(); location.href = url; }; b2.onclick = () => host.remove();
+    box.append(msg, b1, b2); sh.append(box); (document.body || document.documentElement).append(host); toastEl = host; setTimeout(() => host.remove(), 9000);
+  };
+  if (window === window.top && window.navigation) {
+    navigation.addEventListener('navigate', e => {
+      if (!on() || e.userInitiated || !e.cancelable || e.hashChange || e.downloadRequest || e.navigationType === 'reload' || e.navigationType === 'traverse') return;
+      let u; try { u = new URL(e.destination.url); } catch { return; }
+      if (!/^https?:$/.test(u.protocol) || u.href === allowed) return;
+      if (site(u.hostname) === site(location.hostname) || TRUSTED.test(u.hostname)) return;
+      e.preventDefault(); tell('redirect'); toast(u.href);
+    });
+  }
 })();

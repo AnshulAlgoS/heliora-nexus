@@ -3,4 +3,4 @@ const root = document.documentElement, apply = b => { if (b && b.popups === fals
 chrome.storage.local.get('blocker').then(({ blocker }) => apply(blocker));
 chrome.storage.onChanged.addListener(c => { if (c.blocker) apply(c.blocker.newValue); });
 let sent = 0;
-document.addEventListener('heliora-blocked', e => { if ((e.detail === 'popup' || e.detail === 'overlay') && sent++ < 40) chrome.runtime.sendMessage({ type: 'POPUP_HIT' }).catch(() => {}); }, true);
+document.addEventListener('heliora-blocked', e => { if ((e.detail === 'popup' || e.detail === 'overlay' || e.detail === 'redirect') && sent++ < 40) chrome.runtime.sendMessage({ type: 'POPUP_HIT' }).catch(() => {}); }, true);

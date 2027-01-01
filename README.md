@@ -1,6 +1,36 @@
 # HelioRa Nexus
 
-Explainable browser defense with auditable AI. A Chrome extension plus a local investigation workspace: a deterministic rules engine decides the verdict, an LLM may only explain it, and every claim leaves a verifiable trail.
+A Chrome (Manifest V3) extension that tells you why the page you are on looks risky, using rules that run inside your browser. An optional local workspace adds a signed case ledger and AI explanations.
+
+<p>
+  <img src="docs/popup-risk.png" width="300" alt="Popup on a test lookalike page: High-risk signals, followed by the reasons">
+  <img src="docs/popup-clear.png" width="300" alt="Popup in dark mode on example.com: No warning signs matched">
+</p>
+
+Screenshots are from the built extension in Chromium, on test pages.
+
+## Install the extension (no server needed)
+
+```bash
+git clone https://github.com/AnshulAlgoS/heliora-nexus
+cd heliora-nexus
+npm run build            # copies the engine into dist/extension
+```
+
+Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `dist/extension`. Load that folder, not `extension/`, which has no engine in it. `npm run build` needs Node and the `zip` command.
+
+What works on its own: the per-tab verdict and reasons, the pause on risky sign-in forms, the ad, tracker, cookie-banner and pop-up blocking. Nothing about the pages you visit is sent anywhere unless you pair a workspace.
+
+### Permissions
+
+| Permission | Used for |
+| --- | --- |
+| Access to http and https sites | Reading page structure (forms, headings, instruction-like text) and blocking pop-ups |
+| `declarativeNetRequest` | The ad, tracker and pop-up rule lists |
+| `activeTab` | Counting what was blocked on the tab when you open the popup |
+| `webNavigation` | Closing tabs a page opens by itself |
+| `storage` | Your switches, counters and the latest result |
+| `alarms` | A heartbeat to the local workspace, only after you pair it |
 
 ## Features
 
@@ -21,21 +51,22 @@ Explainable browser defense with auditable AI. A Chrome extension plus a local i
 ## Architecture
 
 ```
-Chrome extension (MV3)  ->  local server (127.0.0.1)  ->  rules engine  ->  hash-chained ledger + signatures
-  content script / worker     origin + token checks        shared/engine.js    server/store.js, signing.js
-                                                               |
-                                                    LLM explainer -> claim verifier (server/ai.js, verify-claims.js)
+Chrome extension (MV3): content script + popup -> rules engine (shared/engine.js) -> verdict and reasons
+                 |
+                 |  optional, only after pairing
+                 v
+local server (127.0.0.1) -> hash-chained ledger + signatures (server/store.js, signing.js)
+                         -> LLM explainer -> claim verifier (server/ai.js, verify-claims.js)
 ```
 
 Page text, form values and cookies never reach the LLM; it receives structured findings only.
 
-## Run
+## Run the optional workspace
 
 ```bash
 npm install
 cp .env.example .env     # optional: add a provider key to enable AI briefs
 npm run dev              # http://127.0.0.1:4381
-npm run build            # builds dist/extension for Chrome (Load unpacked)
 npm test
 npm run build:site   # static landing + download site in ./site (deploy on any static host)
 ```
@@ -48,7 +79,10 @@ node scripts/verify-bundle.js nexus-evidence.json
 
 ## Limits
 
-The signing key lives in the workspace, so signatures prove origin, not external anchoring. A lack of signals is never a safety guarantee.
+- This does not make browsing safe. It is a set of rules: pages that avoid them show no warning, and legitimate pages can trigger them.
+- The submit pause covers forms submitted through the browser's `submit` event. Pages that send credentials with their own script are not paused.
+- The popup's blocked-request count comes from Chrome and covers the last five minutes.
+- The signing key lives in the workspace, so signatures prove origin, not external anchoring.
 
 ## License
 

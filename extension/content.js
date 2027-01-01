@@ -11,6 +11,11 @@
   let lureAt=0,lureCache=[];const lures=()=>{if(Date.now()-lureAt>3000){lureAt=Date.now();lureCache=pageTextClasses((document.body?.innerText||'').slice(0,15000));}return lureCache;};
   const collect=()=>{const p=probe();return {url:location.href,text:(document.title+' '+(document.querySelector('h1')?.textContent||'')+' '+p.visible.join(' ')).slice(0,900),hiddenText:p.hidden.join(' ').slice(0,900),lures:lures(),forms:forms(),permissions};};
   const scan=()=>chrome.runtime.sendMessage({type:'SCAN',data:collect()}).catch(()=>{});
+  // The popup asks for this tab's verdict as it is right now. Page words stay here; only the result and form shapes go back.
+  chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+    if(message?.type!=='PAGE_CHECK'||sender.id!==chrome.runtime.id)return;
+    const data=collect();respond({result:analyze(data),snapshot:{forms:data.forms}});
+  });
   scan();
   new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(scan,1200);}).observe(document.documentElement,{childList:true,subtree:true});
   window.addEventListener('message',event=>{
@@ -26,11 +31,11 @@
     if(document.getElementById('heliora-nexus-guard'))return;
     const host=document.createElement('div');host.id='heliora-nexus-guard';
     const root=host.attachShadow({mode:'closed'});
-    const style=document.createElement('style');style.textContent=':host{position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;background:#080808de!important;backdrop-filter:blur(10px)!important;font-family:system-ui!important}article{max-width:460px;margin:20px;background:#1c1c1c;border:1px solid #424242;border-radius:20px;padding:32px;color:#f3f3f3;box-shadow:0 30px 100px #00000088}small{color:#fcc12c;letter-spacing:3px}h2{font-size:28px;margin:20px 0 12px}p{color:#c0c0c0;line-height:1.7}button{padding:12px 20px;border:0;border-radius:8px;font-weight:700;cursor:pointer;margin:10px 8px 0 0;background:#fcc230;color:#161616}.secondary{background:#323232;color:#c5c5c5}';
+    const style=document.createElement('style');style.textContent=':host{--bg:#fbfbf9;--ink:#17181a;--muted:#5f636b;--line:#e4e4df;--warn:#b3261e;position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;background:#000b!important;font-family:system-ui,sans-serif!important}@media(prefers-color-scheme:dark){:host{--bg:#1c1e21;--ink:#ececea;--muted:#9ea2aa;--line:#2d3034;--warn:#ff8a80}}article{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:24px;font-size:14px;line-height:1.5;text-align:left}small{color:var(--muted)}h2{color:var(--warn);font-size:21px;margin:6px 0 14px}ul{margin:0 0 18px;padding:0;list-style:none}li{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}li b{display:block}li span{color:var(--muted)}button{padding:10px 18px;border:1px solid var(--ink);border-radius:8px;font:600 14px system-ui,sans-serif;cursor:pointer;margin:0 8px 0 0;background:var(--ink);color:var(--bg)}.secondary{background:transparent;color:var(--ink);border-color:var(--line)}';
     const card=document.createElement('article');card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label','HelioRa credential guard');
-    const tag=document.createElement('small');tag.textContent='HELIORA NEXUS / CREDENTIAL GUARD';
-    const heading=document.createElement('h2');heading.textContent='Pause. Check the destination.';
-    const detail=document.createElement('p');detail.textContent=result.evidence.map(e=>e.detail).join(' ');
+    const tag=document.createElement('small');tag.textContent='HelioRa Nexus held this form';
+    const heading=document.createElement('h2');heading.textContent='Check where this goes before you sign in';
+    const detail=document.createElement('ul');detail.append(...[...result.evidence].sort((a,b)=>b.weight-a.weight).map(e=>{const li=document.createElement('li'),name=document.createElement('b'),why=document.createElement('span');name.textContent=e.title;why.textContent=e.detail;li.append(name,why);return li;}));
     const leave=document.createElement('button');leave.textContent='Leave this page';leave.onclick=()=>location.replace('about:blank');
     const proceed=document.createElement('button');proceed.className='secondary';proceed.textContent='Continue once';proceed.onclick=()=>{host.remove();allowed.add(form);try{form.requestSubmit(event.submitter || undefined);}catch{allowed.delete(form);}};
     card.append(tag,heading,detail,leave,proceed);root.append(style,card);document.documentElement.append(host);leave.focus();

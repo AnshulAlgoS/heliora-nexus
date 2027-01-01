@@ -1,12 +1,54 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"><title>HelioRa Nexus</title></head><body>
-<header><img src="icons/icon48.png" width="30" height="30" alt=""><div><b>HELIORA</b> <span>NEXUS</span><small>Your browser. Your boundary.</small></div></header>
-<section class="risk"><div><small>LATEST PAGE SIGNAL</small><h1 id="score">—</h1><p id="verdict" class="muted">Open a page to scan it.</p><p id="host" class="muted mono"></p></div></section>
-<section><small>BLOCKER <em id="since" class="muted"></em></small>
-<div class="stats"><div><b id="n-ads">0</b><span>ads blocked</span></div><div><b id="n-trackers">0</b><span>trackers blocked</span></div><div><b id="n-cookies">0</b><span>cookie banners</span></div><div><b id="n-popups">0</b><span>pop-ups stopped</span></div></div>
-<label class="row"><span>Block ads</span><input id="ads" type="checkbox"></label>
-<label class="row"><span>Stop pop-ups &amp; redirects</span><input id="popups" type="checkbox"></label>
-<label class="row"><span>Block trackers</span><input id="trackers" type="checkbox"></label>
-<label class="row"><span>Handle cookie banners</span><input id="cookies" type="checkbox"></label>
-<p class="muted small" id="today"></p></section>
-<section><small>LOCAL WORKSPACE</small><input id="token" type="password" placeholder="Pairing token"><button id="pair">Pair</button><p id="status" class="muted small" role="status"></p></section>
-<script type="module" src="popup.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="popup.css">
+<title>HelioRa Nexus</title>
+</head>
+<body>
+<header>
+  <img src="icons/icon48.png" width="20" height="20" alt="">
+  <b>HelioRa Nexus</b>
+  <span id="host" class="host"></span>
+</header>
+
+<main>
+  <section id="verdict" class="verdict" data-tone="none" aria-live="polite">
+    <span id="mark" class="mark" aria-hidden="true"></span>
+    <div>
+      <h1 id="title">Checking this page…</h1>
+      <p id="advice"></p>
+    </div>
+  </section>
+
+  <section id="why" hidden>
+    <h2>Why</h2>
+    <ul id="reasons"></ul>
+  </section>
+
+  <p id="partial" class="note" hidden>Only the address was checked. Reload the page to check its forms and wording too.</p>
+  <p class="meta"><span id="checked"></span> <span id="score"></span></p>
+
+  <section class="blocking">
+    <h2>Blocking</h2>
+    <p id="tab-blocked" class="meta" hidden></p>
+    <label class="row"><span>Ads</span><input id="ads" type="checkbox" role="switch"></label>
+    <label class="row"><span>Trackers</span><input id="trackers" type="checkbox" role="switch"></label>
+    <label class="row"><span>Pop-ups and redirects <em id="n-popups"></em></span><input id="popups" type="checkbox" role="switch"></label>
+    <label class="row"><span>Cookie banners <em id="n-cookies"></em></span><input id="cookies" type="checkbox" role="switch"></label>
+  </section>
+
+  <details>
+    <summary>Local workspace <span>optional</span></summary>
+    <p class="meta">Checks run inside this browser without it. Pair only if you run the HelioRa server for a case ledger and AI briefs.</p>
+    <div class="pair">
+      <input id="token" type="password" placeholder="Pairing token" aria-label="Pairing token" autocomplete="off">
+      <button id="pair" type="button">Pair</button>
+    </div>
+  </details>
+  <p id="status" class="meta" role="status"></p>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

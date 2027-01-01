@@ -2,14 +2,16 @@ import {analyze,sanitizeUrl,redact} from './engine.js';
 import {newTabVerdict,redirectVerdict} from './popup-policy.js';
 const BASE='http://127.0.0.1:4381';
 async function post(path,payload){const {pairToken}=await chrome.storage.local.get('pairToken');if(!pairToken)throw new Error('Pair the extension first.');const res=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+pairToken},body:JSON.stringify(payload)});if(!res.ok)throw new Error('Workspace unavailable or pairing token invalid.');return res.json();}
-chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create('heartbeat',{periodInMinutes:1}));
-chrome.runtime.onStartup.addListener(()=>{chrome.alarms.create('heartbeat',{periodInMinutes:1});post('/api/heartbeat',{}).catch(()=>{});});
-chrome.alarms.onAlarm.addListener(()=>post('/api/heartbeat',{}).catch(()=>{}));
+// The local workspace is optional: nothing is sent to it, and no timer runs, until the user pairs.
+const beat=()=>chrome.storage.local.get('pairToken').then(({pairToken})=>{if(!pairToken)return chrome.alarms.clear('heartbeat');chrome.alarms.create('heartbeat',{periodInMinutes:1});return post('/api/heartbeat',{});}).catch(()=>{});
+chrome.runtime.onInstalled.addListener(beat);
+chrome.runtime.onStartup.addListener(beat);
+chrome.alarms.onAlarm.addListener(beat);
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   (async()=>{
     if(message.type==='PAIR'){
       if(sender.url!==chrome.runtime.getURL('popup.html'))throw new Error('Pair from the extension popup.');
-      await chrome.storage.local.set({pairToken:String(message.token).trim()});await post('/api/heartbeat',{});return {ok:true};
+      await chrome.storage.local.set({pairToken:String(message.token).trim()});await post('/api/heartbeat',{});chrome.alarms.create('heartbeat',{periodInMinutes:1});return {ok:true};
     }
     if(message.type==='SCAN'){
       if(!sender.tab || !['http:','https:'].includes(new URL(sender.url).protocol))throw new Error('Page source required.');
@@ -17,7 +19,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
       const clean=sanitizeUrl(data.url);data.url=clean.url;data.hadUserInfo=clean.hadUserInfo;
       const result=analyze(data);await chrome.storage.local.set({lastScan:{...result,timestamp:new Date().toISOString()}});
       await chrome.action.setBadgeText({tabId:sender.tab.id,text:result.score?String(result.score):''});
-      await chrome.action.setBadgeBackgroundColor({tabId:sender.tab.id,color:result.score>=65?'#f36e73':result.score>=35?'#e4b56c':'#25998b'});
+      await chrome.action.setBadgeBackgroundColor({tabId:sender.tab.id,color:result.score>=65?'#b3261e':result.score>=35?'#8a5300':'#2b5c8a'});
       let synced=false;try{await post('/api/analyze',data);synced=true;}catch{}
       return {ok:true,result,synced};
     }
@@ -34,9 +36,8 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   return true;
 });
 
-// Blocker counters. Rule-match feedback is available to unpacked extensions; ids 1000-1999 are ads, 2000-2999 trackers.
+// Counters for what the content scripts handle. Network blocks are counted per tab by the popup, via activeTab.
 async function bump(kind){const {blockStats={}}=await chrome.storage.local.get('blockStats');const day=new Date().toISOString().slice(0,10);if(blockStats.day!==day){blockStats.today={ads:0,trackers:0,cookies:0,popups:0};blockStats.day=day;}blockStats.total=blockStats.total||{ads:0,trackers:0,cookies:0};blockStats.today=blockStats.today||{ads:0,trackers:0,cookies:0};blockStats.total[kind]=(blockStats.total[kind]||0)+1;blockStats.today[kind]=(blockStats.today[kind]||0)+1;await chrome.storage.local.set({blockStats});}
-chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(info=>{const id=info.rule.ruleId;bump(id>=3000?'popups':id>=2000?'trackers':'ads').catch(()=>{});});
 
 // New tabs a page opens by itself. A tab the user asked for (clicked link, right-click "open in new tab") is allowed;
 // the rest are closed, and a tab that later redirects to another site is closed too.
